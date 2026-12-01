@@ -41,7 +41,10 @@ public final class SampleActivity extends Activity {
         }
         BabylonNative.runtimeLoadScript(runtime, "app:///Scripts/main.js");
         if (menu) BabylonNative.runtimeLoadScript(runtime, "app:///Scripts/launcher.js");
-        view = new BabylonView(getApplication(), runtime);
+        // Every sample presents through its OpenXR session. A window swapchain
+        // is useful only as an explicit comparison, not during startup.
+        view = new BabylonView(getApplication(), runtime, getIntent().getBooleanExtra("presentToWindow", false)
+                ? BabylonView.Presentation.WINDOW : BabylonView.Presentation.OFFSCREEN);
         setContentView(view);
     }
     @Override protected void onPause() {

@@ -68,6 +68,8 @@ async function prepareLauncher() {
     scene.activeCamera = new FreeCamera("viewer", Vector3.Zero(), scene);
     const xr = await WebXRDefaultExperience.CreateAsync(scene, {
         disableDefaultUI: true, disableTeleportation: true,
+        // The native menu uses select rays; it does not need a touch material.
+        disableNearInteraction: native,
         inputOptions: { doNotLoadControllerMeshes: true, disableOnlineControllerRepository: true },
     });
     xr.baseExperience.featuresManager.enableFeature("xr-layers", "latest");
