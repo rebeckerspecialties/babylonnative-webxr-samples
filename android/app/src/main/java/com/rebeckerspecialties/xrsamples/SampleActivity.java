@@ -21,6 +21,8 @@ public final class SampleActivity extends Activity {
         }
         boolean menu = getIntent().getBooleanExtra("launcher", true);
         if (menu) BabylonNative.runtimeLoadScript(runtime, "app:///Scripts/menu-entry.js");
+        if (menu && getIntent().getBooleanExtra("singleDrawGrip", true))
+            BabylonNative.runtimeEval(runtime, "globalThis.webxrSingleDrawGrip=true", "app:///Scripts/grip-options.js");
         if (menu && getIntent().getBooleanExtra("noMirrorParentClear", false))
             BabylonNative.runtimeEval(runtime, "globalThis.webxrNoMirrorParentClear=true", "app:///Scripts/no-mirror-control.js");
         if (menu && getIntent().getBooleanExtra("firstMenuPacing", false))
