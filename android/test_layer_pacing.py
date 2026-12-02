@@ -27,6 +27,13 @@ class CompositorPacing(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "1 stale"):
             require_compositor_pacing(self.log(stale=12), 17, self.record, 60)
 
+    def test_foveation_must_be_applied_in_every_measured_window(self):
+        log = self.log().replace(",TW=", ",Fov=2,TW=")
+        self.assertEqual(require_compositor_pacing(log, 17, self.record, 60, fov=2), 22)
+        for changed in (self.log(), log.replace("Fov=2", "Fov=0"), log.replace("Fov=2", "Fov=20")):
+            with self.assertRaisesRegex(RuntimeError, "hardware foveation"):
+                require_compositor_pacing(changed, 17, self.record, 60, fov=2)
+
     def test_first_menu_requires_both_clocks_over_thirty_seconds(self):
         check_menu = run_path(str(Path(__file__).with_name("check-first-menu.py")))["check"]
         record = dict(steadyMs=32000, displayHz=72, missedRefreshes=0, steadyIntervals=2304)

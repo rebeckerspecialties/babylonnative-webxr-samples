@@ -8,13 +8,14 @@ from layer_pacing import require_compositor_pacing, require_pacing
 from device_isolation import require_no_gpu_cts
 
 
-def capture(serial, page, output, reference_grip, disable_recorder, pacing, film_fps, diagnose, vp9_profile, quest_pacing=False, log_path=None):
+def capture(serial, page, output, reference_grip, disable_recorder, pacing, film_fps, diagnose, vp9_profile, quest_pacing=False, log_path=None, foveation=False):
     adb = ["adb", "-s", serial]
     package = "com.rebeckerspecialties.xrsamples"
     require_no_gpu_cts(adb)
     subprocess.run(adb + ["shell", "am", "start", "-S", "-W", "-n", package + "/.SampleActivity",
                           "--ei", "inspectImage", str(page), "--ez", "inspectGrip", str(output is not None).lower(),
                           "--ei", "inspectFilmFPS", str(film_fps),
+                          "--ez", "measureFoveation", str(foveation).lower(),
                           "--ez", "diagnosePacing", str(diagnose).lower(),
                           "--ez", "inspectVp9Surface", str(vp9_profile is not None).lower(),
                           "--ei", "vp9Profile", str(vp9_profile or 0),
@@ -61,8 +62,10 @@ def capture(serial, page, output, reference_grip, disable_recorder, pacing, film
             if pacing:
                 record = json.loads(line.split("XR layer submitted ",1)[1])
                 target = 72 if page < 10 or film_fps == 24 else 60
+                if foveation and "XR menu projection fixed foveation 0.5" not in log:
+                    raise RuntimeError("Missing projection foveation receipt")
                 if quest_pacing:
-                    print("Clean VrApi windows:", require_compositor_pacing(log, pid, record, target))
+                    print("Clean VrApi windows:", require_compositor_pacing(log, pid, record, target, fov=2 if foveation else None))
                 require_pacing(record, target)
             return
         time.sleep(.25)
@@ -77,6 +80,7 @@ if __name__ == "__main__":
     p.add_argument("--timing-only", action="store_true", help="Keep the real foreground but do not take a display capture")
     p.add_argument("--pacing", action="store_true", help="Fail on short runs, wrong display rate or any steady missed refresh")
     p.add_argument("--quest-pacing", action="store_true", help="Also require at least 20 s of complete Quest compositor reports with zero stale frames")
+    p.add_argument("--foveation", action="store_true", help="Enable fixed foveation on the real launcher projection")
     p.add_argument("--log", type=Path, help="Keep the unmodified timing log, including failing compositor bins")
     p.add_argument("--disable-recorder", action="store_true", help="Matched control for the engine command recorder")
     p.add_argument("--reference-grip", action="store_true", help="Also draw the actual grip asset at a fixed test pose")
@@ -97,4 +101,4 @@ if __name__ == "__main__":
         p.error("diagnostic runs cannot qualify pacing")
     if args.vp9_profile is not None and (args.page != 11 or (args.vp9_profile == 2 and args.film_fps != 24)):
         p.error("--vp9-profile requires page 11, and profile 2 requires the 24 fps fixture")
-    capture(args.serial, args.page, args.output, args.reference_grip, args.disable_recorder, args.pacing, args.film_fps, args.diagnose, args.vp9_profile, args.quest_pacing, args.log)
+    capture(args.serial, args.page, args.output, args.reference_grip, args.disable_recorder, args.pacing, args.film_fps, args.diagnose, args.vp9_profile, args.quest_pacing, args.log, args.foveation)

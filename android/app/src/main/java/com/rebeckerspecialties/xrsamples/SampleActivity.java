@@ -25,6 +25,8 @@ public final class SampleActivity extends Activity {
             BabylonNative.runtimeEval(runtime, "globalThis.webxrNoMirrorParentClear=true", "app:///Scripts/no-mirror-control.js");
         if (menu && getIntent().getBooleanExtra("firstMenuPacing", false))
             BabylonNative.runtimeEval(runtime, "globalThis.webxrCheckFirstMenu=true", "app:///Scripts/first-menu-pacing.js");
+        if (menu && getIntent().getBooleanExtra("measureFoveation", false))
+            BabylonNative.runtimeEval(runtime, "globalThis.webxrMeasureFoveation=true", "app:///Scripts/measure-foveation.js");
         if (menu && getIntent().getBooleanExtra("hoverSweep", false))
             BabylonNative.runtimeEval(runtime, "globalThis.webxrHoverSweep=true", "app:///Scripts/hover-sweep.js");
         if (menu && getIntent().getBooleanExtra("selectionBenchmark", false)) {

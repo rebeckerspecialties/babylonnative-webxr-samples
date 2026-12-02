@@ -10,7 +10,7 @@ def require_pacing(record, target):
         raise RuntimeError(f"Pacing gate failed: expected {target} Hz, got {record}")
 
 
-def require_compositor_pacing(log, pid, record, target, *, marker="XR displaying layer ", seconds=20):
+def require_compositor_pacing(log, pid, record, target, *, marker="XR displaying layer ", seconds=20, fov=None):
     """Check complete one-second VrApi windows strictly inside the steady interval."""
     first = None
     reports = []
@@ -35,6 +35,8 @@ def require_compositor_pacing(log, pid, record, target, *, marker="XR displaying
             continue
         match = re.search(r"\bFPS=\d+/(\d+),[^\n]*?\bStale=(\d+),", message)
         if match:
+            if fov is not None and not re.search(r"(?:^|,)Fov=" + str(fov) + r"(?:,|$)", message):
+                raise RuntimeError(f"Expected hardware foveation level {fov} in every steady compositor report")
             reports.append((elapsed, int(match[1]), int(match[2])))
     gaps = [b[0] - a[0] for a, b in zip(reports, reports[1:])]
     if (len(reports) < seconds + 1 or reports[-1][0] - reports[0][0] < seconds - 0.1

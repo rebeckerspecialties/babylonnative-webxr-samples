@@ -255,6 +255,22 @@ async function prepareLauncher() {
             console.info("XR launcher sweep confirmed refresh", session.frameRate);
         }
         engine.runRenderLoop(() => scene.render());
+        if (globalThis.webxrMeasureFoveation === true) {
+            const manager = xr.baseExperience.sessionManager;
+            // Projection layers enter renderState on a frame boundary, not at creation.
+            await bounded(new Promise<void>((resolve, reject) => {
+                manager.onXRFrameObservable.addOnce(() => {
+                    try {
+                        const layer = manager.session.renderState.layers?.find(l => l instanceof XRProjectionLayer);
+                        if (layer?.fixedFoveation == null) throw Error("No foveatable projection in the active render state");
+                        layer.fixedFoveation = 0.5;
+                        if (layer.fixedFoveation !== 0.5) throw Error("Menu projection rejected fixed foveation");
+                        console.info("XR menu projection fixed foveation", layer.fixedFoveation);
+                        resolve();
+                    } catch (error) { reject(error); }
+                });
+            }), 5000, "No XR frame to configure fixed foveation");
+        }
         let busy = false;
         const variants = [null,1].flatMap(foveation=>[
             ...[false,true].flatMap(moving=>layerCases.map(entry=>({entry,foveation,moving}))),
