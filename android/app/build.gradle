@@ -8,7 +8,7 @@ def buildMenu = tasks.register('buildPublicMenu', Exec) {
     onlyIf { !customMenu }
     workingDir source
     inputs.files(['composition.mjs','gripModel.mjs','headMotion.mjs','launcherInputProfiles.mjs','menuRay.mjs','projectionPixels.mjs','spaceWarp.mjs','densityPixels.mjs'].collect { new File(source, it) })
-    inputs.files(new File(source, 'launcher.ts'), new File(source, 'launcher.html'), new File(source, 'publicMenu.ts'), new File(source, 'package-lock.json'), new File(source, 'buildLauncher.cjs'))
+    inputs.files(new File(source, 'launcher.ts'), new File(source, 'launcher.html'), new File(source, 'publicMenu.ts'), new File(source, 'package.json'), new File(source, 'package-lock.json'), new File(source, 'buildLauncher.cjs'))
     inputs.file(new File(source, 'spatial.ts'))
     inputs.file(new File(source, 'videoReference.mjs'))
     inputs.files(new File(source, 'frameRate.mjs'), new File(source, 'frameRateHud.ts'))
@@ -75,6 +75,26 @@ android {
     sourceSets.main.assets.srcDir(scripts.get().asFile)
 }
 tasks.named('preBuild').configure { dependsOn stage }
+// Debug permits local overrides. A distributable APK must use the recorded gitlinks.
+for (variant in ['release', 'qualification']) {
+    def assets = layout.buildDirectory.dir("generated/${variant}Provenance")
+    android.sourceSets.getByName(variant).assets.srcDir(assets)
+    def receipt = tasks.register("record${variant.capitalize()}Inputs", Exec) {
+        dependsOn stage
+        outputs.file(assets.map { it.file('quest-release.json') })
+        outputs.upToDateWhen { false }
+        doFirst {
+            def nativeDir = new File(source, 'third_party/BabylonNative/Apps/Playground/Android/BabylonNative')
+            if (customMenu || upstream.canonicalFile != new File(source, 'third_party/webxr-samples').canonicalFile ||
+                project(':BabylonNative').projectDir.canonicalFile != nativeDir.canonicalFile) {
+                throw new GradleException("Release requires the public launcher and both pinned submodules")
+            }
+        }
+        commandLine 'python3', new File(source, 'android/release_inputs.py'),
+            scripts.get().file('Scripts/launcher.js').asFile, assets.get().file('quest-release.json').asFile
+    }
+    tasks.named("pre${variant.capitalize()}Build").configure { dependsOn receipt }
+}
 dependencies {
     implementation(project(':BabylonNative')) { exclude group: 'com.android.support', module: 'appcompat-v7' }
 }

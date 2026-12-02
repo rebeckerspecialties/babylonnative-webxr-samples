@@ -1,6 +1,7 @@
 """Fail packaging if a fixture needs a missing file or remote content."""
 import json
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
+from release_inputs import manifest
 import subprocess
 import sys
 from urllib.parse import unquote
@@ -9,6 +10,9 @@ from zipfile import ZIP_STORED, ZipFile
 
 with ZipFile(sys.argv[1]) as apk:
     base = PurePosixPath("assets/Scripts")
+    expected = manifest(Path(__file__).resolve().parent.parent, apk.read(str(base / "launcher.js")))
+    if json.loads(apk.read("assets/quest-release.json")) != expected:
+        raise ValueError(f"APK does not match release checkout and launcher: {expected}")
     fixed = ["launcher.js", "main.js", "babylon_lite_bootstrap.js", "menu-entry.js",
              "layer-images/rect-mono.png", "layer-images/mono_equirect_test.png",
              "layer-images/mono_cube_map.png", "layer-images/stereo_cube_map.png",
