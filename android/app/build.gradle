@@ -76,12 +76,13 @@ android {
 }
 tasks.named('preBuild').configure { dependsOn stage }
 // Debug permits local overrides. A distributable APK must use the recorded gitlinks.
-for (variant in ['release', 'qualification']) {
-    def assets = layout.buildDirectory.dir("generated/${variant}Provenance")
-    android.sourceSets.getByName(variant).assets.srcDir(assets)
-    def receipt = tasks.register("record${variant.capitalize()}Inputs", Exec) {
+abstract class RecordQuestInputs extends Exec {
+    @OutputDirectory abstract DirectoryProperty getAssetsDirectory()
+}
+androidComponents.onVariants { variant ->
+    if (!(variant.buildType in ['release', 'qualification'])) return
+    def receipt = tasks.register("record${variant.name.capitalize()}Inputs", RecordQuestInputs) {
         dependsOn stage
-        outputs.file(assets.map { it.file('quest-release.json') })
         outputs.upToDateWhen { false }
         doFirst {
             def nativeDir = new File(source, 'third_party/BabylonNative/Apps/Playground/Android/BabylonNative')
@@ -89,11 +90,11 @@ for (variant in ['release', 'qualification']) {
                 project(':BabylonNative').projectDir.canonicalFile != nativeDir.canonicalFile) {
                 throw new GradleException("Release requires the public launcher and both pinned submodules")
             }
+            commandLine 'python3', new File(source, 'android/release_inputs.py'),
+                scripts.get().file('Scripts/launcher.js').asFile, assetsDirectory.file('quest-release.json').get().asFile
         }
-        commandLine 'python3', new File(source, 'android/release_inputs.py'),
-            scripts.get().file('Scripts/launcher.js').asFile, assets.get().file('quest-release.json').asFile
     }
-    tasks.named("pre${variant.capitalize()}Build").configure { dependsOn receipt }
+    variant.sources.assets.addGeneratedSourceDirectory(receipt, { it.assetsDirectory })
 }
 dependencies {
     implementation(project(':BabylonNative')) { exclude group: 'com.android.support', module: 'appcompat-v7' }
