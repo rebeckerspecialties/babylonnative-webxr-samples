@@ -22,10 +22,19 @@ export function menuHit(a, ray, width, height) {
 // rebuilding the scene. Input events and the world-fixed anchor belong to a session.
 export function bindMenuInput(manager, select, recenter) {
     let current;
+    let space;
+    const changeSpace = next => {
+        if (space === next) return;
+        space?.removeEventListener?.("reset", recenter);
+        space = next;
+        space?.addEventListener?.("reset", recenter);
+        if (space) recenter();
+    };
     const bind = session => {
         if (current === session) return;
         current?.removeEventListener("select",select);
         current?.removeEventListener("squeeze",recenter);
+        changeSpace(null);
         current = session;
         recenter();
         current?.addEventListener("select",select);
@@ -33,10 +42,13 @@ export function bindMenuInput(manager, select, recenter) {
     };
     const begin = manager.onXRSessionInit.add(bind);
     const end = manager.onXRSessionEnded.add(()=>bind(null));
+    const changed = manager.onXRReferenceSpaceChanged.add(next => { if (current) changeSpace(next); });
     bind(manager.session);
+    if (current) changeSpace(manager.referenceSpace);
     return () => {
         manager.onXRSessionInit.remove(begin);
         manager.onXRSessionEnded.remove(end);
+        manager.onXRReferenceSpaceChanged.remove(changed);
         bind(null);
     };
 }

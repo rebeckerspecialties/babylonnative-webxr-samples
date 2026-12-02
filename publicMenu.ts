@@ -17,7 +17,7 @@ export function showMenu(scene, xr, current, run, next) {
     const recenter = () => { anchor = null; panel.setEnabled(false); };
     panel.setEnabled(false);
     const poseObserver = manager.onXRFrameObservable.add(frame => {
-        if (anchor) return;
+        if (anchor || !manager.referenceSpace || frame.session.visibilityState !== "visible") return;
         const pose = frame.getViewerPose(manager.referenceSpace);
         if (!pose || pose.emulatedPosition) return;
         anchor = menuAnchor(pose.transform.matrix);
