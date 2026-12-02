@@ -79,7 +79,7 @@ tasks.named('preBuild').configure { dependsOn stage }
 abstract class RecordQuestInputs extends Exec {
     @OutputDirectory abstract DirectoryProperty getAssetsDirectory()
 }
-androidComponents.onVariants { variant ->
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
     if (!(variant.buildType in ['release', 'qualification'])) return
     def receipt = tasks.register("record${variant.name.capitalize()}Inputs", RecordQuestInputs) {
         dependsOn stage
