@@ -20,10 +20,11 @@ public final class SampleActivity extends Activity {
             BabylonNative.runtimeLoadScript(runtime, "app:///Scripts/offset.js");
         }
         boolean menu = getIntent().getBooleanExtra("launcher", true);
+        boolean presentToWindow = getIntent().getBooleanExtra("presentToWindow", false);
         if (menu) BabylonNative.runtimeLoadScript(runtime, "app:///Scripts/menu-entry.js");
         if (menu && getIntent().getBooleanExtra("singleDrawGrip", true))
             BabylonNative.runtimeEval(runtime, "globalThis.webxrSingleDrawGrip=true", "app:///Scripts/grip-options.js");
-        if (menu && getIntent().getBooleanExtra("noMirrorParentClear", false))
+        if (menu && !presentToWindow && getIntent().getBooleanExtra("noMirrorParentClear", true))
             BabylonNative.runtimeEval(runtime, "globalThis.webxrNoMirrorParentClear=true", "app:///Scripts/no-mirror-control.js");
         if (menu && getIntent().getBooleanExtra("firstMenuPacing", false))
             BabylonNative.runtimeEval(runtime, "globalThis.webxrCheckFirstMenu=true", "app:///Scripts/first-menu-pacing.js");
@@ -81,7 +82,7 @@ public final class SampleActivity extends Activity {
         if (menu) BabylonNative.runtimeLoadScript(runtime, "app:///Scripts/launcher.js");
         // Every sample presents through its OpenXR session. A window swapchain
         // is useful only as an explicit comparison, not during startup.
-        view = new BabylonView(getApplication(), runtime, getIntent().getBooleanExtra("presentToWindow", false)
+        view = new BabylonView(getApplication(), runtime, presentToWindow
                 ? BabylonView.Presentation.WINDOW : BabylonView.Presentation.OFFSCREEN);
         setContentView(view);
     }
