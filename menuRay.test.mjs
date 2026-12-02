@@ -13,7 +13,7 @@ test("returning from a raw fixture rebinds triggers and discards the previous sp
         add:f=>(callbacks.add(f),f), remove:f=>callbacks.delete(f), emit:x=>callbacks.forEach(f=>f(x))
     };};
     const first=new EventTarget(), second=new EventTarget();
-    const manager={session:first,onXRSessionInit:observable(),onXRSessionEnded:observable()};
+    const manager={session:first,onXRSessionInit:observable(),onXRSessionEnded:observable(),onXRReferenceSpaceChanged:observable()};
     let hits=0, resets=0;
     const dispose=bindMenuInput(manager,()=>hits++,()=>resets++);
     first.dispatchEvent(new Event("select"));
@@ -27,7 +27,17 @@ test("returning from a raw fixture rebinds triggers and discards the previous sp
     second.dispatchEvent(new Event("select"));
     second.dispatchEvent(new Event("squeeze"));
     assert.deepEqual([hits,resets],[2,4]);
+    const before=new EventTarget(), after=new EventTarget();
+    manager.onXRReferenceSpaceChanged.emit(before);
+    manager.onXRReferenceSpaceChanged.emit(after);
+    manager.onXRReferenceSpaceChanged.emit(after);
+    before.dispatchEvent(new Event("reset"));
+    assert.equal(resets,6);
+    after.dispatchEvent(new Event("reset"));
+    assert.equal(resets,7);
     dispose();
+    after.dispatchEvent(new Event("reset"));
+    assert.equal(resets,8);
     manager.onXRSessionInit.emit(first);
     for (const s of [first,second]) s.dispatchEvent(new Event("select"));
     assert.equal(hits,2);

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "iwer": "2.8.0",
+    "iwer": "2.9.2",
     "puppeteer-core": "25.1.0",
     "webxr-layers-polyfill": "1.1.0"
   }
