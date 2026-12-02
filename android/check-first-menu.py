@@ -6,6 +6,21 @@ from pathlib import Path
 from layer_pacing import require_compositor_pacing, require_pacing
 
 
+def check_pixels(image):
+    import cv2
+    import numpy as np
+
+    if image is None or image.shape[1] <= image.shape[0] or image.shape[1] % 2:
+        raise ValueError("Expected a two-eye Quest display capture")
+    for index, eye in enumerate(np.hsplit(image, 2)):
+        # A button face on the launcher. Ignore isolated pixels and thin Guardian lines.
+        mask = cv2.inRange(eye, (96, 71, 11), (139, 109, 45))
+        stats = cv2.connectedComponentsWithStats(mask)[2][1:]
+        area = max((a for _, _, w, h, a in stats if w > h and a > 0.45*w*h), default=0)
+        if area / mask.size <= 0.002:
+            raise ValueError(f"Missing launcher button in eye {index}: {area}/{mask.size}")
+
+
 def check(log, pid, fov=None):
     prefix = "XR first menu pacing "
     records = []
@@ -35,6 +50,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("log", type=Path)
     parser.add_argument("pid", type=int)
+    parser.add_argument("display", type=Path, help="Uncropped screencap from the same launch, after the pacing window")
     parser.add_argument("--foveation", action="store_true", help="Require Fov=2 throughout the measured Quest interval")
     args = parser.parse_args()
+    import cv2
+    check_pixels(cv2.imread(str(args.display)))
     print(check(args.log.read_text(), args.pid, 2 if args.foveation else None))
