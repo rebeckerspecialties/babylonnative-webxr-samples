@@ -11,8 +11,9 @@ def git(root, *args):
 
 
 def revision(root):
-    if git(root, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=all"):
-        raise ValueError(f"Dirty release inputs: {root}")
+    changes = git(root, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=all")
+    if changes:
+        raise ValueError(f"Dirty release inputs: {root}\n{changes}")
     return git(root, "rev-parse", "HEAD")
 
 
