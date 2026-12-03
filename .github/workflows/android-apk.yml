@@ -48,16 +48,16 @@ jobs:
           "$RUNNER_TEMP/check-display/bin/python" android/display-regressions.py
           "$RUNNER_TEMP/check-display/bin/python" android/check-video-display.py --markers qualification/quest-1/identified-film-max-foveation.jpg
           "$RUNNER_TEMP/check-display/bin/python" android/video-display-regressions.py
-      - run: bash third_party/BabylonNative/Apps/Playground/Android/gradlew -p android :app:assembleQualification -PARM64Only -PjsEngine=V8
-      - run: python3 android/check-apk.py android/app/build/outputs/apk/qualification/app-qualification.apk
+      - run: bash third_party/BabylonNative/Apps/Playground/Android/gradlew -p android -I "$PWD/.github/workflows/quest-samples-sign.gradle" :app:assembleRelease -PARM64Only -PjsEngine=V8
+      - run: python3 android/check-apk.py android/app/build/outputs/apk/release/app-release.apk
       - name: Verify the actual packaged cube faces against the original atlas
         run: |
           for atlas in mono_cube_map.png stereo_cube_map.png; do
-            unzip -p android/app/build/outputs/apk/qualification/app-qualification.apk "assets/Scripts/layer-images/$atlas" > "$RUNNER_TEMP/$atlas"
+            unzip -p android/app/build/outputs/apk/release/app-release.apk "assets/Scripts/layer-images/$atlas" > "$RUNNER_TEMP/$atlas"
             "$RUNNER_TEMP/check-display/bin/python" android/check-cube.py "third_party/webxr-samples/media/textures/$atlas" "$RUNNER_TEMP/$atlas"
           done
       - uses: actions/upload-artifact@v4
         with:
           name: webxr-vulkan-arm64
-          path: android/app/build/outputs/apk/qualification/app-qualification.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
