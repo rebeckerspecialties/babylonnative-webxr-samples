@@ -1,5 +1,11 @@
 # Quest WebXR qualification
 
+For rate transitions compare `python3 android/test-layers.py SERIAL 13 29 110`
+with `python3 android/test-layers.py --xr-frame-thread SERIAL 13 29 110` in the
+same APK. Both use offscreen rendering. Check the actual dedicated TID, per-case
+misses, and same-PID VrApi stales separately. Timing one steady 72 Hz scene
+cannot detect a display callback stuck at 60 Hz after a movie.
+
 Keep one Samples installation (normally `com.rebeckerspecialties.xrsamples`). Use the hosted APK for acceptance and record its run URL and SHA-256. On signing mismatch confirm replacement before clearing test data; do not create another package to avoid the prompt. Remove temporary packages and extra APK copies after comparison.
 
 Time the first menu with `adb shell am start -S -n com.rebeckerspecialties.xrsamples/.SampleActivity --ez firstMenuPacing true`. Capture threadtime logcat through `XR first menu pacing`, then take a stereo display screenshot before leaving the menu. Run `python3 android/check-first-menu.py RUN.log PID DISPLAY.png` (OpenCV). A depth-rejected, empty launcher can still report 72 fps. Require pixels and pacing on repeated cold launches; check the late steady state separately. Keep allocation/finalizer probes off for acceptance.

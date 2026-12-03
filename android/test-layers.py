@@ -26,13 +26,20 @@ def pacing_target(case):
     raise ValueError(f"Case {case} is not a timed still or movie")
 
 
-def verify(lines, pid, expected, pacing=False):
+def verify(lines, pid, expected, pacing=False, frame_thread=False):
     complete = []
     warp_accepted = False
+    focused = False
+    owner = False
     active = None
     for line in lines.splitlines():
         if line.split()[2:3] != [pid]:
             continue
+        if line.endswith("OpenXR session state: 5"):
+            focused = True
+        if "OpenXR dedicated frame owner active, tid=" in line:
+            tid = line.rsplit("tid=", 1)[1]
+            owner |= tid.isdecimal() and tid != pid and line.split()[3:4] == [tid]
         if any(s in line for s in ("XR layer FAIL", "XR launcher FAIL", "FATAL EXCEPTION", "Fatal signal", "[Uncaught Error]")):
             raise RuntimeError(line)
         if "Submitted stereo motion and depth to OpenXR compositor" in line:
@@ -50,6 +57,8 @@ def verify(lines, pid, expected, pacing=False):
             complete.append(active)
             active = None
         if "XR layer sequence finished" in line:
+            if frame_thread and not (owner and focused):
+                raise RuntimeError("No focused OpenXR session with a verified dedicated frame-owner TID")
             if any(case in (100, 102, 103, 104) for case in expected) and not warp_accepted:
                 raise RuntimeError("OpenXR did not accept the motion/depth projection")
             if complete != expected:
@@ -61,6 +70,7 @@ def verify(lines, pid, expected, pacing=False):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("serial")
+    p.add_argument("--xr-frame-thread", action="store_true", help="Compare the experimental OpenXR frame owner instead of display callbacks")
     p.add_argument("--pacing", action="store_true", help="Require at least 20 steady seconds at 60/72 Hz with zero missed predicted refreshes")
     p.add_argument("--capture", type=Path, help="Save a display capture during each case, after the sky-only video intro")
     p.add_argument("--log", type=Path, help="Retain this run's ordinary application log, including all timing receipts")
@@ -91,7 +101,8 @@ if __name__ == "__main__":
         out = stack.enter_context(args.log.open("xb") if args.log else tempfile.NamedTemporaryFile())
         reader = subprocess.Popen(adb + ["logcat", "-T", "1", "-v", "threadtime", "-s", "BabylonNative", "AndroidRuntime", "libc"], stdout=out)
         try:
-            subprocess.run(adb + ["shell", "am", "start", "-S", "-W", "-n", package + "/.SampleActivity", "--eia", "layerChecks", ",".join(map(str,args.checks))], check=True, timeout=30)
+            clock = ["--ez", "xrFrameThread", "true"] if args.xr_frame_thread else []
+            subprocess.run(adb + ["shell", "am", "start", "-S", "-W", "-n", package + "/.SampleActivity", *clock, "--eia", "layerChecks", ",".join(map(str,args.checks))], check=True, timeout=30)
             pid = pidof()
             if not pid:
                 raise RuntimeError("Samples did not start")
@@ -104,7 +115,7 @@ if __name__ == "__main__":
                     if len(starts) > started:
                         started = len(starts)
                         deadline = time.monotonic() + 85
-                    if verify(lines, pid, args.checks,args.pacing):
+                    if verify(lines, pid, args.checks, args.pacing, args.xr_frame_thread):
                         require_no_gpu_cts(adb)
                         if verified_foregrounds != [n for n in args.checks if n in (107, 108)]:
                             raise RuntimeError("Missing composited foreground capture")
