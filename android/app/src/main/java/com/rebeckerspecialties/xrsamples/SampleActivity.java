@@ -5,10 +5,12 @@ import android.os.Bundle;
 import android.view.View;
 import com.babylonjs.embedding.BabylonNative;
 import com.library.babylonnative.BabylonView;
+import com.library.babylonnative.OpenXrFrameView;
 
 public final class SampleActivity extends Activity {
     private long runtime;
     private BabylonView view;
+    private OpenXrFrameView frameThreadView;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -82,22 +84,39 @@ public final class SampleActivity extends Activity {
         if (menu) BabylonNative.runtimeLoadScript(runtime, "app:///Scripts/launcher.js");
         // Every sample presents through its OpenXR session. A window swapchain
         // is useful only as an explicit comparison, not during startup.
-        view = new BabylonView(getApplication(), runtime, presentToWindow
-                ? BabylonView.Presentation.WINDOW : BabylonView.Presentation.OFFSCREEN);
-        setContentView(view);
+        BabylonView.Presentation presentation = presentToWindow
+                ? BabylonView.Presentation.WINDOW : BabylonView.Presentation.OFFSCREEN;
+        if (getIntent().getBooleanExtra("xrFrameThread", false)) {
+            frameThreadView = new OpenXrFrameView(this, runtime, presentation);
+            setContentView(frameThreadView);
+        } else {
+            view = new BabylonView(getApplication(), runtime, presentation);
+            setContentView(view);
+        }
     }
     @Override protected void onPause() {
-        view.setVisibility(View.GONE);
-        BabylonNative.pause();
+        if (frameThreadView != null) {
+            frameThreadView.pauseRuntime();
+        } else {
+            view.setVisibility(View.GONE);
+            BabylonNative.pause();
+        }
         super.onPause();
     }
     @Override protected void onResume() {
         super.onResume();
-        BabylonNative.resume();
-        view.setVisibility(View.VISIBLE);
+        if (frameThreadView != null) {
+            frameThreadView.resumeRuntime();
+        } else {
+            BabylonNative.resume();
+            view.setVisibility(View.VISIBLE);
+        }
     }
     @Override protected void onDestroy() {
-        if (runtime != 0) BabylonNative.runtimeDestroy(runtime);
+        if (runtime != 0) {
+            if (frameThreadView != null) frameThreadView.destroyRuntime();
+            else BabylonNative.runtimeDestroy(runtime);
+        }
         runtime = 0;
         super.onDestroy();
     }

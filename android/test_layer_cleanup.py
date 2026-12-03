@@ -9,6 +9,22 @@ release = runner["release_test_process"]
 
 
 class Pacing(unittest.TestCase):
+    def test_frame_owner_requires_the_focused_pid_and_the_logging_thread(self):
+        def row(pid, tid, text):
+            return f"12-02 20:00:00.000 {pid} {tid} I BabylonNative: {text}"
+        end = row(17, 30, "XR layer sequence finished")
+        focus = row(17, 17, "NativeXR OpenXR session state: 5")
+        def owner(pid, tid, claim):
+            return row(pid, tid, f"OpenXR dedicated frame owner active, tid={claim}")
+        def verify(rows, enabled=True):
+            return runner["verify"]("\n".join([*rows, end]), "17", [], frame_thread=enabled)
+        self.assertTrue(verify([owner(17, 24, 24), focus]))
+        self.assertTrue(verify([], enabled=False))
+        for rows in ([focus], [owner(17, 24, 24)], [focus, owner(19, 24, 24)],
+                     [focus, owner(17, 24, 26)], [focus, owner(17, 17, 17)]):
+            with self.subTest(rows=rows), self.assertRaisesRegex(RuntimeError, "dedicated frame-owner"):
+                verify(rows)
+
     def test_variants_use_the_actual_display_clock(self):
         for case in (3, 5, 14, 29, 111, 112, 115, 118):
             self.assertEqual(runner["pacing_target"](case), 72)
