@@ -34,7 +34,7 @@ jobs:
           packages: platform-tools
       - run: |
           rustup target add aarch64-linux-android
-          sdkmanager 'platforms;android-34' 'platforms;android-35' 'ndk;29.0.14206865' 'cmake;3.22.1'
+          sdkmanager 'platforms;android-34' 'platforms;android-35' 'ndk;29.0.14206865' 'ndk;28.2.13676358' 'cmake;3.22.1'
           npm ci
           node --test *.test.cjs *.test.mjs
           python3 -m unittest tools.test_batch_grip
@@ -50,6 +50,14 @@ jobs:
           "$RUNNER_TEMP/check-display/bin/python" android/video-display-regressions.py
       - run: bash third_party/BabylonNative/Apps/Playground/Android/gradlew -p android -I "$PWD/.github/workflows/quest-samples-sign.gradle" :app:assembleRelease -PARM64Only -PjsEngine=V8
       - run: python3 android/check-apk.py android/app/build/outputs/apk/release/app-release.apk
+      - name: Reject an unstripped Release embedding
+        run: |
+          unzip -p android/app/build/outputs/apk/release/app-release.apk lib/arm64-v8a/libBabylonNativeEmbedding.so > "$RUNNER_TEMP/embedding.so"
+          readelf -SW "$RUNNER_TEMP/embedding.so" > "$RUNNER_TEMP/embedding-sections"
+          if grep -Fq ' .symtab ' "$RUNNER_TEMP/embedding-sections"; then
+            echo "::error::Release embedding was packaged without stripping"
+            exit 1
+          fi
       - name: Verify the actual packaged cube faces against the original atlas
         run: |
           for atlas in mono_cube_map.png stereo_cube_map.png; do
