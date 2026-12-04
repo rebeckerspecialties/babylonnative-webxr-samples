@@ -23,7 +23,7 @@ module.exports = function benchmarkPlugin() {
             const start=src.indexOf("const DEFAULT_PROFILES_PATH");
             const imports=src.slice(0,start).replace(/^\s*import \{WebXRButton\}.*?;$/m,"")
                 .replace(/^\s*import \{ fetchProfile \}.*?;$/m,"");
-            const body=src.slice(start,src.lastIndexOf("initXR();"))
+            const body=require("./selectionGeometry.cjs").adaptSelectionGeometry(src.slice(start,src.lastIndexOf("initXR();")))
                 .replace(/document.getElementById\('([^']+)'\)/g,(_,id)=>'controls["'+id+'"]')
                 .replace("document.querySelector('header').appendChild(xrButton.domElement);","")
                 .replace("const GL = WebGLRenderingContext;","")
