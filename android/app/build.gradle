@@ -14,6 +14,7 @@ def buildMenu = tasks.register('buildPublicMenu', Exec) {
     inputs.files(new File(source, 'frameRate.mjs'), new File(source, 'frameRateHud.ts'), new File(source, 'frameRateGlyphs.mjs'))
     inputs.file(new File(source, 'benchmarkPlugin.cjs'))
     inputs.file(new File(source, 'noMirrorScene.cjs'))
+    inputs.file(new File(source, 'pointerPick.cjs'))
     inputs.file(new File(source, 'third_party/BabylonNative/Apps/scripts/questMenuLadder/parentBuild.cjs'))
     inputs.file(new File(source, 'third_party/BabylonNative/Patches/BabylonJS/0010-no-mirror-parent-clear.patch'))
     inputs.file(new File(upstream, 'webgpu/input-selection-benchmark.html'))
