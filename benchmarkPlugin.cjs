@@ -24,6 +24,7 @@ module.exports = function benchmarkPlugin() {
             const imports=src.slice(0,start).replace(/^\s*import \{WebXRButton\}.*?;$/m,"")
                 .replace(/^\s*import \{ fetchProfile \}.*?;$/m,"");
             const body=require("./selectionGeometry.cjs").adaptSelectionGeometry(src.slice(start,src.lastIndexOf("initXR();")))
+                .replace("const active = i < count;", "const active = i < count && (!grid || (i < 9 && i % 3 < grid[0] && Math.floor(i / 3) < grid[1]));")
                 .replace(/document.getElementById\('([^']+)'\)/g,(_,id)=>'controls["'+id+'"]')
                 .replace("document.querySelector('header').appendChild(xrButton.domElement);","")
                 .replace("const GL = WebGLRenderingContext;","")
@@ -36,7 +37,12 @@ module.exports = function benchmarkPlugin() {
                     layerInit.textureUsage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC;
                 }
                 layer = binding.createProjectionLayer(layerInit);
-                if (interactive && typeof layer.fixedFoveation === "number") layer.fixedFoveation = 0.5;`)
+                if (grid && typeof layer.fixedFoveation !== "number") throw Error("Projection layer fixed foveation is unavailable");
+                if (interactive && typeof layer.fixedFoveation === "number") layer.fixedFoveation = grid ? 1 : 0.5;
+                if (grid) {
+                    if (layer.fixedFoveation !== 1) throw Error("Projection layer did not retain maximum fixed foveation");
+                    console.info("XR tracked selection grid", grid, "fixedFoveation", layer.fixedFoveation, "spaceWarp", warp);
+                }`)
                 .replace("session.requestReferenceSpace('local-floor').then((refSpace) => {\n          xrRefSpace = refSpace;", `session.requestReferenceSpace('local-floor').then(async (refSpace) => {
                   if (globalThis.validateProjectionDensity) {
                     const data = await globalThis.validateProjectionDensity(session, device, refSpace, layer, doAntialias.checked ? 4 : 1);
@@ -51,7 +57,9 @@ module.exports = function benchmarkPlugin() {
                 .replaceAll("scene.drawViewArray(views);","if (checkTracked) verifyTracked(views, pose); scene.drawViewArray(views);");
             return {resolveDir:path.dirname(file),contents:imports+`
 import {GL} from "@luma.gl/constants";
-export async function runBenchmark(root, warp=false, interactive=false, checkTracked=false) {
+export async function runBenchmark(root, warp=false, interactive=false, checkTracked=false, grid=null) {
+ if (grid && (!interactive || warp || !Array.isArray(grid) || grid.length !== 2 || !grid.every(n=>n===2 || n===3)))
+   throw Error("The tracked fixed-foveation grid requires 2 or 3 rows and columns, without application space warp");
  let active, resolve, reject;
  const requireTracked=checkTracked;
  function verifyTracked(views,pose) {

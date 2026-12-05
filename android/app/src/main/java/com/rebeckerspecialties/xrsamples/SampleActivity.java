@@ -33,6 +33,11 @@ public final class SampleActivity extends Activity {
         if (menu && getIntent().getBooleanExtra("hoverSweep", false))
             BabylonNative.runtimeEval(runtime, "globalThis.webxrHoverSweep=true", "app:///Scripts/hover-sweep.js");
         if (menu && getIntent().getBooleanExtra("selectionBenchmark", false)) {
+            if (getIntent().hasExtra("gridColumns") || getIntent().hasExtra("gridRows")) {
+                int columns = getIntent().getIntExtra("gridColumns", 3), rows = getIntent().getIntExtra("gridRows", 3);
+                if (columns < 2 || columns > 3 || rows < 2 || rows > 3) throw new IllegalArgumentException("Expected a 2-3 by 2-3 grid");
+                BabylonNative.runtimeEval(runtime, "globalThis.webxrBenchmarkGrid=[" + columns + "," + rows + "]", "selection-grid.js");
+            }
             if (getIntent().getBooleanExtra("validateDensity", false))
                 BabylonNative.runtimeLoadScript(runtime, "app:///Scripts/xr_projection_density_validation.js");
             BabylonNative.runtimeEval(runtime, "globalThis.webxrBenchmarkSpaceWarp=" + getIntent().getBooleanExtra("spaceWarp", false)
