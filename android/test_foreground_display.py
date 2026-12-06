@@ -15,8 +15,12 @@ class LayerCapture(unittest.TestCase):
             self.assertEqual(len(inspect(frame, opaque)), 2)
             with self.assertRaisesRegex(ValueError, "panorama"):
                 inspect(frame, not opaque)
+            reversed_capture = np.roll(frame, 200, axis=1)
             with self.assertRaisesRegex(ValueError, "foreground"):
-                inspect(np.roll(frame, 200, axis=1), opaque)
+                inspect(reversed_capture, opaque)
+            self.assertEqual(inspect(reversed_capture, opaque, right_first=True), inspect(frame, opaque))
+            with self.assertRaisesRegex(ValueError, "foreground"):
+                inspect(frame, opaque, right_first=True)
             for start in (0,200):
                 blank = frame.copy()
                 blank[:,start:start+200] = 0

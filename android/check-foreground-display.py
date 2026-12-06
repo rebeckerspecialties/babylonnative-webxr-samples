@@ -1,14 +1,17 @@
-"""Check a Quest compositor capture, not an XR texture readback (cases 107/108)."""
+"""Check a compositor capture, not an XR texture readback (cases 107/108)."""
 import argparse
 import cv2
 import numpy as np
 
 
-def inspect(frame, opaque):
+def inspect(frame, opaque, right_first=False):
     if frame is None or frame.shape[1] % 2 or frame.shape[1] <= frame.shape[0]:
-        raise ValueError("Expected an unmodified two-eye Quest display capture")
+        raise ValueError("Expected an unmodified two-eye display capture")
     results = []
-    for index, eye in enumerate(np.hsplit(frame, 2)):
+    eyes = np.hsplit(frame, 2)
+    if right_first:
+        eyes.reverse()
+    for index, eye in enumerate(eyes):
         h, w = eye.shape[:2]
         roi = eye[h//4:3*h//4, w//4:3*w//4]
         # The test draws a red opaque marker in the left projection and blue in
@@ -32,5 +35,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("mode", choices=["transparent","opaque"])
     p.add_argument("capture")
+    p.add_argument("--capture-eye-order", choices=["left-right", "right-left"], default="left-right")
     a = p.parse_args()
-    print(inspect(cv2.imread(a.capture), a.mode == "opaque"))
+    print(inspect(cv2.imread(a.capture), a.mode == "opaque", right_first=a.capture_eye_order == "right-left"))
