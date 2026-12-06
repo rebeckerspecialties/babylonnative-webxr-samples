@@ -20,10 +20,23 @@ def check_eye_markers(bgr):
             raise ValueError(f"Missing or wrong display-eye marker: eye {eye}, areas {areas}")
 
 
-def qualify(clip, capture, start, markers):
+def preserves_orientation(matrix, points):
+    # Captures are taken with the headset level. A match may be translated or
+    # warped by the compositor, but it must keep right and down pointing in the
+    # same directions around the actual matched image region.
+    x, y = np.mean(points, axis=0)
+    mapped = cv2.perspectiveTransform(np.float32([[[x, y], [x + 1, y], [x, y + 1]]]), matrix)[0]
+    right, down = mapped[1:] - mapped[0]
+    return right[0] > 0 and down[1] > 0 and (right[0] * down[1] - right[1] * down[0]) > 0
+
+
+def qualify(clip, capture, start, markers, right_first=False):
     bgr = cv2.imread(str(capture))
     if bgr is None or bgr.shape[1] % 2:
         raise ValueError("Invalid stereo display capture")
+    if right_first:
+        right, left = np.hsplit(bgr, 2)
+        bgr = np.hstack((left, right))
     if markers:
         check_eye_markers(bgr)
     frame=cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
@@ -45,13 +58,15 @@ def qualify(clip, capture, start, markers):
                     continue
                 a = np.float32([keys[m.queryIdx].pt for m in good])
                 b = np.float32([display_keys[m.trainIdx].pt for m in good])
-                _, mask = cv2.findHomography(a, b, cv2.RANSAC, 5.0)
+                matrix, mask = cv2.findHomography(a, b, cv2.RANSAC, 5.0)
                 if mask is not None:
-                    scores[source_eye,target] = max(scores[source_eye,target], int(mask.sum()))
+                    inliers = int(mask.sum())
+                    if inliers >= 16 and preserves_orientation(matrix, a[mask.ravel() != 0]):
+                        scores[source_eye,target] = max(scores[source_eye,target], inliers)
     print("Reference eye rows / display eye columns:", scores.tolist(), flush=True)
     for eye in range(2):
         if scores[eye,eye] < 16:
-            raise ValueError(f"Display eye {eye} did not show the source film")
+            raise ValueError(f"Display eye {eye} did not show the upright source film")
 
 
 if __name__ == "__main__":
@@ -59,6 +74,7 @@ if __name__ == "__main__":
     parser.add_argument("capture", type=Path)
     parser.add_argument("--start", type=float, default=12.4)
     parser.add_argument("--markers", action="store_true", help="Require magenta left and cyan right, and reject the opposite marker")
+    parser.add_argument("--capture-eye-order", choices=["left-right", "right-left"], default="left-right")
     args = parser.parse_args()
     qualify(Path(__file__).resolve().parents[1] / "third_party/webxr-samples/media/video/bbb-sunflower-540p2-1min.webm",
-            args.capture, args.start, args.markers)
+            args.capture, args.start, args.markers, right_first=args.capture_eye_order == "right-left")
