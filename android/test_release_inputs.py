@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from release_inputs import git, manifest
+from release_inputs import git, launcher_revision, manifest
 
 
 class ReleaseInputs(unittest.TestCase):
@@ -34,6 +34,15 @@ class ReleaseInputs(unittest.TestCase):
         git(self.root / "third_party/BabylonNative", "commit", "--allow-empty", "-qm", "other")
         with self.assertRaisesRegex(ValueError, "Wrong BabylonNative"):
             manifest(self.root, b"menu")
+
+    def test_shared_engine_receipt_matches_request_and_release_manifest(self):
+        commit = "a" * 40
+        receipt = f'{{"revision":"{commit}"}}'
+        self.assertEqual(manifest(self.root, b"menu", launcher_revision(receipt, commit))["babylonjs"], commit)
+        self.assertIsNone(launcher_revision('{"revision":null}', None))
+        for contents, expected in ((receipt, None), ('{"revision":null}', commit), (receipt, "b" * 40), ('{"revision":"main"}', "main")):
+            with self.assertRaisesRegex(ValueError, "revision"):
+                launcher_revision(contents, expected)
 
     def test_dirty_inputs_in_either_repository(self):
         for path in (self.root, self.root / "third_party/webxr-samples"):
