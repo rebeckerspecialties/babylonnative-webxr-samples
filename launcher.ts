@@ -1,5 +1,6 @@
 import { showMenu } from "sample-menu";
 import { attachGripModel } from "./gripModel.mjs";
+import { packagedGripAsset } from "./controllerAsset.mjs";
 import { registerLauncherInputProfiles } from "./launcherInputProfiles.mjs";
 import { attachFrameRateHud } from "./frameRateHud";
 import { XRFrameRate } from "./frameRate.mjs";
@@ -228,10 +229,12 @@ async function prepareLauncher() {
     });
     xr.baseExperience.featuresManager.enableFeature("xr-layers", "latest");
     attachFrameRateHud(scene,xr);
-    async function loadGrip(handedness: string) {
-        const name = (handedness === "left" ? "controller-left" : "controller") + (globalThis.webxrSingleDrawGrip === true ? "-batched.gltf" : ".gltf");
-        const result = await ImportMeshAsync((native ? "app:///Scripts/controller/" : "./controller/") + name, scene, { meshNames: "mesh340565441" });
-        if (!result.meshes.some(mesh => mesh.getTotalVertices() > 0)) throw Error("No controller geometry for " + handedness);
+    async function loadGrip(handedness: string, profiles: readonly string[] = []) {
+        const asset = packagedGripAsset({ handedness, profiles }, { native, batched: globalThis.webxrSingleDrawGrip === true });
+        if (!asset) return [];
+        const result = await ImportMeshAsync((native ? "app:///Scripts/" : "./") + asset.path, scene, { meshNames: asset.meshNames });
+        if (!result.meshes.some(mesh => mesh.getTotalVertices() > 0)) throw Error("No controller geometry for " + asset.path);
+        console.info("XR grip model loaded", handedness, asset.path);
         return result.meshes;
     }
     async function attachController(controller) {
@@ -241,7 +244,7 @@ async function prepareLauncher() {
             if (controller.motionController) reportProfile(controller.motionController);
             else controller.onMotionControllerInitObservable.addOnce(reportProfile);
         }
-        await attachGripModel(controller, loadGrip, manager.onXRFrameObservable, () => manager.referenceSpace);
+        await attachGripModel(controller, hand => loadGrip(hand, controller.inputSource.profiles), manager.onXRFrameObservable, () => manager.referenceSpace);
     }
     xr.input.onControllerAddedObservable.add(c => attachController(c).catch(report));
     for (const c of xr.input.controllers) attachController(c).catch(report);

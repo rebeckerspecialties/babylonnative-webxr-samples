@@ -19,10 +19,20 @@ def buildMenu = tasks.register('buildPublicMenu', Exec) {
     inputs.file(new File(source, 'third_party/BabylonNative/Patches/BabylonJS/0010-no-mirror-parent-clear.patch'))
     inputs.file(new File(upstream, 'webgpu/input-selection-benchmark.html'))
     inputs.dir(new File(upstream, 'js/render'))
+    inputs.file(new File(source, 'controllerAsset.mjs'))
     outputs.file(new File(launcher, 'launcher.js'))
     commandLine 'npm', 'run', 'build:menu'
 }
 def host = new File(project(':BabylonNative').projectDir, '../../Scripts/babylon_lite_bootstrap.js')
+def profilePackager = new File(project(':BabylonNative').projectDir, '../../../scripts/stageWebXRInputProfiles.mjs')
+def profilePackage = new File(source, 'node_modules/@webxr-input-profiles/assets')
+def profileOutput = layout.buildDirectory.dir('generated/input-profiles')
+def packageProfiles = tasks.register('packageInputProfiles', Exec) {
+    inputs.file(profilePackager)
+    inputs.dir(profilePackage)
+    outputs.dir(profileOutput)
+    commandLine 'node', profilePackager, profilePackage, profileOutput.get().asFile, 'pico-4u', 'pico-4'
+}
 def generate = tasks.register('generateSample', Exec) {
     inputs.file(new File(source, 'tools/PrepareCube.java'))
     inputs.file(new File(source, 'tools/batch_grip.py'))
@@ -39,7 +49,7 @@ def generate = tasks.register('generateSample', Exec) {
     commandLine 'python3', new File(source, 'prepare.py'), upstream, layout.buildDirectory.dir('generated/entries').get().asFile
 }
 def stage = tasks.register('stageSample', Sync) {
-    dependsOn generate, buildMenu
+    dependsOn generate, buildMenu, packageProfiles
     into scripts
     into('Scripts') {
         from(layout.buildDirectory.dir('generated/entries')) { include 'main.js', 'offset.js', 'menu-entry.js', 'menu-check.js' }
@@ -47,6 +57,7 @@ def stage = tasks.register('stageSample', Sync) {
         from(host)
         from(new File(host.parentFile, 'xr_projection_density_validation.js'))
         from(layout.buildDirectory.dir('generated/entries/controller')) { into 'controller' }
+        from(profileOutput) { into 'xr-input-profiles' }
         from(layout.buildDirectory.dir('generated/entries/layer-images')) { into 'layer-images' }
         from(layout.buildDirectory.dir('generated/entries/spatial')) { into 'spatial' }
     }

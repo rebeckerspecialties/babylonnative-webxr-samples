@@ -5,15 +5,22 @@ const {createHash} = require("node:crypto");
 module.exports = function benchmarkPlugin() {
     const root=process.env.WEBXR_SAMPLES_DIR || path.join(__dirname,"third_party/webxr-samples");
     const file=path.join(root,"webgpu/input-selection-benchmark.html");
+    const gripModule=JSON.stringify(path.join(__dirname,"controllerAsset.mjs"));
     return {name:"immersive-web-selection",setup(build) {
         build.onResolve({filter:/^https?:\/\//},args=>{
             if(args.path!=="https://cdn.jsdelivr.net/npm/@webxr-input-profiles/motion-controllers@1.0/dist/motion-controllers.module.js")
                 throw Error("Unpackaged benchmark dependency: "+args.path);
             return {path:"packaged-grip",namespace:"offline"};
         });
-        build.onLoad({filter:/.*/,namespace:"offline"},()=>({contents:`export async function fetchProfile(input){
-            return {assetPath:(typeof globalThis.runWebXRSample==="function"?"app:///Scripts/":"./")+"controller/"+(input.handedness==="left"?"controller-left.gltf":"controller.gltf")};
-        }`}));
+        build.onLoad({filter:/.*/,namespace:"offline"},()=>({resolveDir:__dirname,contents:`
+            import { packagedGripAsset } from ${gripModule};
+            export async function fetchProfile(input){
+                const native=typeof globalThis.runWebXRSample==="function";
+                const asset=packagedGripAsset(input,{native});
+                if(!asset) throw Error("No packaged grip for "+input.handedness);
+                return {assetPath:(native?"app:///Scripts/":"./")+asset.path};
+            }
+        `}));
         build.onResolve({filter:/^input-selection-page$/},()=>({path:file,namespace:"benchmark"}));
         build.onLoad({filter:/.*/,namespace:"benchmark"},()=>{
             const html=fs.readFileSync(file,"utf8");
@@ -57,6 +64,7 @@ module.exports = function benchmarkPlugin() {
                 .replaceAll("scene.drawViewArray(views);","if (checkTracked) verifyTracked(views, pose); scene.drawViewArray(views);");
             return {resolveDir:path.dirname(file),contents:imports+`
 import {GL} from "@luma.gl/constants";
+import {packagedGripAsset} from ${gripModule};
 export async function runBenchmark(root, warp=false, interactive=false, checkTracked=false, grid=null) {
  if (grid && (!interactive || warp || !Array.isArray(grid) || grid.length !== 2 || !grid.every(n=>n===2 || n===3)))
    throw Error("The tracked fixed-foveation grid requires 2 or 3 rows and columns, without application space warp");
@@ -79,7 +87,11 @@ export async function runBenchmark(root, warp=false, interactive=false, checkTra
  const controls=Object.fromEntries(["webgpu_status","use_space_warp","use_multiview","do_antialias","use_ripple","shape_count","shape_count_value","benchmark_button","benchmark_status"].map(id=>[id,{checked:["do_antialias","use_ripple"].includes(id),value:9,dataset:{},addEventListener(){}}]));
  controls.use_space_warp.checked=warp;
  const WebXRButton=class {setSession(s){this.session=s}};
- const fetchProfile=async input=>({assetPath:root+"controller/"+(input.handedness==="left"?"controller-left.gltf":"controller.gltf")});
+ const fetchProfile=async input=>{
+   const asset=packagedGripAsset(input,{native:root.startsWith("app:")});
+   if(!asset) throw Error("No packaged grip for "+input.handedness);
+   return {assetPath:root+asset.path};
+ };
  ${body}
  let deadline;
  try {

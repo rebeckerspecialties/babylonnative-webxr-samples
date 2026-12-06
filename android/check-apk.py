@@ -17,7 +17,10 @@ with ZipFile(sys.argv[1]) as apk:
              "layer-images/rect-mono.png", "layer-images/mono_equirect_test.png",
              "layer-images/mono_cube_map.png", "layer-images/stereo_cube_map.png",
              "layer-images/rect-stereo-top-down.png", "layer-images/chess-pano-4k.png",
-             "layer-images/ATTRIBUTION.md", "controller/ATTRIBUTION.md"]
+             "layer-images/ATTRIBUTION.md", "controller/ATTRIBUTION.md",
+             "xr-input-profiles/LICENSE.md", "xr-input-profiles/profiles/profilesList.json",
+             *(f"xr-input-profiles/profiles/{profile}/{hand}.glb"
+               for profile in ("pico-4u", "pico-4") for hand in ("left", "right"))]
     for name in fixed:
         if not apk.getinfo(str(base / name)).file_size:
             raise ValueError(f"Empty asset: {name}")

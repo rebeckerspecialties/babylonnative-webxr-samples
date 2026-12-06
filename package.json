@@ -8,7 +8,8 @@
     "@babylonjs/core": "9.37.1",
     "@babylonjs/gui": "9.37.1",
     "@babylonjs/loaders": "9.37.1",
-    "@luma.gl/constants": "9.4.2"
+    "@luma.gl/constants": "9.4.2",
+    "@webxr-input-profiles/assets": "1.0.20"
   },
   "devDependencies": {
     "esbuild": "0.28.0"
