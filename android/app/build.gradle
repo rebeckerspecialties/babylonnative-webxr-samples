@@ -3,6 +3,8 @@ def source = rootProject.file('..')
 def upstream = file(System.getenv('WEBXR_SAMPLES_DIR') ?: new File(source, 'third_party/webxr-samples'))
 def scripts = layout.buildDirectory.dir('generated/sample')
 def customMenu = System.getenv('WEBXR_LAUNCHER_DIR')
+def babylonSource = System.getenv('WEBXR_BABYLON_SOURCE')
+def babylonRevision = System.getenv('WEBXR_BABYLON_REVISION')
 def launcher = customMenu ? file(customMenu) : new File(source, 'build/launcher')
 def buildMenu = tasks.register('buildPublicMenu', Exec) {
     onlyIf { !customMenu }
@@ -20,7 +22,11 @@ def buildMenu = tasks.register('buildPublicMenu', Exec) {
     inputs.file(new File(upstream, 'webgpu/input-selection-benchmark.html'))
     inputs.dir(new File(upstream, 'js/render'))
     inputs.file(new File(source, 'controllerAsset.mjs'))
-    outputs.file(new File(launcher, 'launcher.js'))
+    inputs.property('babylonRevision', babylonRevision ?: '')
+    if (babylonSource) {
+        ['core', 'gui', 'loaders'].each { inputs.dir(new File(babylonSource, "packages/public/@babylonjs/$it")) }
+    }
+    outputs.files(new File(launcher, 'launcher.js'), new File(launcher, 'babylonjs-source.json'))
     commandLine 'npm', 'run', 'build:menu'
 }
 def host = new File(project(':BabylonNative').projectDir, '../../Scripts/babylon_lite_bootstrap.js')
@@ -54,6 +60,7 @@ def stage = tasks.register('stageSample', Sync) {
     into('Scripts') {
         from(layout.buildDirectory.dir('generated/entries')) { include 'main.js', 'offset.js', 'menu-entry.js', 'menu-check.js' }
         from(new File(launcher, 'launcher.js'))
+        from(new File(launcher, 'babylonjs-source.json'))
         from(host)
         from(new File(host.parentFile, 'xr_projection_density_validation.js'))
         from(layout.buildDirectory.dir('generated/entries/controller')) { into 'controller' }

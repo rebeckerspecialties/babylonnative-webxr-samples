@@ -3,12 +3,21 @@ on:
   push:
     branches: [main, android/compositor-layers, review/streaming-video-pixels]
   workflow_dispatch:
+    inputs:
+      babylonjs-ref:
+        description: Optional full Babylon.js integration commit to build
+        type: string
+        required: false
   workflow_call:
     inputs:
       samples-ref:
         description: Exact WebXR samples revision to build
         type: string
         required: true
+      babylonjs-ref:
+        description: Optional full Babylon.js integration commit to build
+        type: string
+        required: false
 permissions:
   contents: read
 jobs:
@@ -28,7 +37,30 @@ jobs:
           java-version: '17'
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: ${{ inputs.babylonjs-ref && '24' || '22' }}
+      - name: Check out the shared Babylon.js engine
+        if: inputs.babylonjs-ref != ''
+        uses: actions/checkout@v4
+        with:
+          repository: rebeckerspecialties/Babylon.js
+          ref: ${{ inputs.babylonjs-ref }}
+          path: shared-babylonjs
+          persist-credentials: false
+      - name: Build the shared ESM engine
+        if: inputs.babylonjs-ref != ''
+        env:
+          REQUESTED_REVISION: ${{ inputs.babylonjs-ref }}
+          NX_DAEMON: 'false'
+        run: |
+          set -euo pipefail
+          [[ "$REQUESTED_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          mv shared-babylonjs "$RUNNER_TEMP/Babylon.js"
+          cd "$RUNNER_TEMP/Babylon.js"
+          test "$(git rev-parse HEAD)" = "$REQUESTED_REVISION"
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci
+          npx --no-install nx run-many --target=build --projects=@babylonjs/core,@babylonjs/gui,@babylonjs/loaders --parallel=2 --outputStyle=static
+          echo "WEBXR_BABYLON_SOURCE=$PWD" >> "$GITHUB_ENV"
+          echo "WEBXR_BABYLON_REVISION=$REQUESTED_REVISION" >> "$GITHUB_ENV"
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
@@ -36,7 +68,7 @@ jobs:
           rustup target add aarch64-linux-android
           sdkmanager 'platforms;android-34' 'platforms;android-35' 'ndk;29.0.14206865' 'ndk;28.2.13676358' 'cmake;3.22.1'
           npm ci
-          node --test *.test.cjs *.test.mjs
+          node --test ./*.test.cjs ./*.test.mjs
           python3 -m unittest tools.test_batch_grip
           python3 -m unittest discover -s android -p test_layer_pacing.py
       - name: Verify stereo display matching and missing-eye controls

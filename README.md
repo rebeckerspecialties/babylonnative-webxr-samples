@@ -76,6 +76,12 @@ to the raw sample after 120 scene frames. Browser runs require real activation.
 Do not distribute the optional generated UI bundle, playback data, or system
 captures that show the physical room.
 
+To qualify Samples against a shared Babylon.js source pin, build the ESM core,
+GUI and loaders in a clean checkout. Set `WEBXR_BABYLON_SOURCE` to that checkout
+and `WEBXR_BABYLON_REVISION` to its full commit for `npm run build:menu` or
+Gradle. This mode uses the checkout's source fixes instead of the 9.37.1 text
+backports. The APK records the pin in `assets/Scripts/babylonjs-source.json`.
+
 The selector anchors at the first tracked viewer height, ignoring pitch. Squeeze
 to recenter. Run and Next use the selecting source's target ray at the time of
 the select event; only a tracked grip gets a model. The third guided fixture
