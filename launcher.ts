@@ -227,7 +227,9 @@ async function prepareLauncher() {
         disableDefaultUI: true, disableTeleportation: true, disableNearInteraction: true,
         inputOptions: { doNotLoadControllerMeshes: true, disableOnlineControllerRepository: true },
     });
-    xr.baseExperience.featuresManager.enableFeature("xr-layers", "latest");
+    xr.baseExperience.featuresManager.enableFeature("xr-layers", "latest", {
+        preferMultiviewOnInit: Boolean(engine.getCaps().multiview),
+    });
     attachFrameRateHud(scene,xr);
     async function loadGrip(handedness: string, profiles: readonly string[] = []) {
         const asset = packagedGripAsset({ handedness, profiles }, { native, batched: globalThis.webxrSingleDrawGrip === true });
