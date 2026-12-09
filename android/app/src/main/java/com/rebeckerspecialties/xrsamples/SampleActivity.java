@@ -14,7 +14,9 @@ public final class SampleActivity extends Activity {
         super.onCreate(state);
         BabylonNative.setContext(getApplication());
         BabylonNative.setCurrentActivity(this);
-        runtime = BabylonNative.runtimeCreate(new BabylonNative.RuntimeOptions());
+        BabylonNative.RuntimeOptions runtimeOptions = new BabylonNative.RuntimeOptions();
+        runtimeOptions.enableDebugger = getIntent().getBooleanExtra("enableDebugger", false);
+        runtime = BabylonNative.runtimeCreate(runtimeOptions);
         BabylonNative.runtimeLoadScript(runtime, "app:///Scripts/babylon_lite_bootstrap.js");
         if (getIntent().getBooleanExtra("alignOrigin", false)) {
             BabylonNative.runtimeLoadScript(runtime, "app:///Scripts/offset.js");
