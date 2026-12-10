@@ -300,9 +300,14 @@ async function prepareLauncher() {
             const selection = selections[page - (titles.length - selections.length)];
             if(selection) {
                 try {
+                    engine.stopRenderLoop();
                     await xr.baseExperience.exitXRAsync();
                     try {status=await require("input-selection-page").runBenchmark(native?"app:///Scripts/":"./",selection.warp,true,false,selection.grid);}
-                    finally {await xr.baseExperience.enterXRAsync("immersive-vr","local",xr.renderTarget,{requiredFeatures:["webgpu","layers"]});}
+                    finally {
+                        await xr.baseExperience.enterXRAsync("immersive-vr","local",xr.renderTarget,{requiredFeatures:["webgpu","layers"]});
+                        xr.baseExperience.camera.skipUnusedParentFramebufferClear = native && globalThis.webxrNoMirrorParentClear === true;
+                        engine.runRenderLoop(() => scene.render());
+                    }
                 } catch(e) {status=e.message;console.error("XR benchmark FAIL",e.stack || e);}
                 finally {busy=false;menu.refresh?.();}
                 return;
@@ -326,13 +331,18 @@ async function prepareLauncher() {
                 try {
                     let result;
                     if ("single" in v) {
+                        engine.stopRenderLoop();
                         await xr.baseExperience.exitXRAsync();
                         try {
                             const raw=await navigator.xr.requestSession("immersive-vr",{requiredFeatures:["webgpu","layers","local"]});
                             try {
                                 result=await projectionPixels(raw,engine._device,await raw.requestReferenceSpace("local"),v.single,v.depth,v.foveation);
                             } finally {await raw.end();}
-                        } finally {await xr.baseExperience.enterXRAsync("immersive-vr","local",xr.renderTarget,{requiredFeatures:["webgpu","layers"]});}
+                        } finally {
+                            await xr.baseExperience.enterXRAsync("immersive-vr","local",xr.renderTarget,{requiredFeatures:["webgpu","layers"]});
+                            xr.baseExperience.camera.skipUnusedParentFramebufferClear = native && globalThis.webxrNoMirrorParentClear === true;
+                            engine.runRenderLoop(() => scene.render());
+                        }
                     } else {
                         const space=await inspectionSpace(manager.session,manager.referenceSpace);
                         menu.setVisible?.(false);
