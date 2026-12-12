@@ -88,6 +88,7 @@ android {
     compileSdk = 35
     defaultConfig {
         applicationId = 'com.rebeckerspecialties.xrsamples'
+        versionCode = 1
         versionName = '0.1.0'
         minSdk = 29
         targetSdk = 35
