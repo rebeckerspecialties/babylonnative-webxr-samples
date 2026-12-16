@@ -4,14 +4,24 @@ function collectTrackedInput(frame, space, matrices) {
     let count = 0;
     for (const source of frame.session.inputSources) {
         if (source.hand || source.targetRayMode !== "tracked-pointer") continue;
-        for (const [poseSpace, ray] of [[source.gripSpace, false], [source.targetRaySpace, true]]) {
-            if (!poseSpace || count === 4) continue;
-            const pose = frame.getPose(poseSpace, space);
-            if (!pose) continue;
-            const i = count++ * 20;
-            matrices.set(pose.transform.matrix, i);
-            matrices[i + 16] = ray ? 1 : 0;
-            matrices[i + 17] = source.handedness === "left" ? 1 : 0;
+        const left = source.handedness === "left" ? 1 : 0;
+        if (source.gripSpace && count < 4) {
+            const pose = frame.getPose(source.gripSpace, space);
+            if (pose) {
+                const i = count++ * 20;
+                matrices.set(pose.transform.matrix, i);
+                matrices[i + 16] = 0;
+                matrices[i + 17] = left;
+            }
+        }
+        if (source.targetRaySpace && count < 4) {
+            const pose = frame.getPose(source.targetRaySpace, space);
+            if (pose) {
+                const i = count++ * 20;
+                matrices.set(pose.transform.matrix, i);
+                matrices[i + 16] = 1;
+                matrices[i + 17] = left;
+            }
         }
     }
     return count;

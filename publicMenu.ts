@@ -82,6 +82,8 @@ export function showMenu(scene, xr, current, run, next) {
     let sweep;
     if (globalThis.webxrHoverSweep === true) {
         let stage = -1, start = 0, last = 0, frames = 0, misses = 0, paints = 0, hits = 0;
+        const sweepOrigin = new Vector3(), sweepDir = new Vector3(), sweepRay = new Ray(sweepOrigin, sweepDir);
+        const isPanel = m => m === panel;
         const repaint = texture.onEndRenderObservable.add(() => ++paints);
         sweep = manager.onXRFrameObservable.add(() => {
             if (!anchor || !buttons[0].b._currentMeasure.width) return;
@@ -102,10 +104,10 @@ export function showMenu(scene, xr, current, run, next) {
                 misses += Math.max(0, Math.round((now - last)*manager.session.frameRate/1000)-1);
             }
             last = now;
-            const origin = new Vector3(anchor.x + anchor.nx, anchor.y, anchor.z + anchor.nz);
+            sweepOrigin.set(anchor.x + anchor.nx, anchor.y, anchor.z + anchor.nz);
             const y = -0.055 + 0.16*Math.sin((now-start)*0.024);
-            const ray = new Ray(origin, new Vector3(-anchor.nx,y,-anchor.nz).normalize());
-            const pick = scene.pickWithRay(ray, m=>m===panel);
+            sweepDir.set(-anchor.nx, y, -anchor.nz).normalize();
+            const pick = scene.pickWithRay(sweepRay, isPanel);
             if (pick?.hit) {hits++; scene.simulatePointerMove(pick,{pointerId:9876,pointerType:"xr"});}
         });
     }

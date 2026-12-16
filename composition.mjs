@@ -230,7 +230,7 @@ export async function exerciseLayer(entry, session, device, space, baseURL, fove
                 isStatic:!useVideo,textureUsage:GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST |
                     ((useVideo ? verifyFilmPixels : assets[kind]==="rect-mono.png") ? GPUTextureUsage.COPY_SRC : 0)});
             const layer = media ? factory["create"+kind+"Layer"](video,options) : factory["create"+kind+"Layer"](options);
-            owned.push({layer,image,width,height,kind});
+            owned.push({layer,image,width,height,kind,uploaded:false,destroyed:false});
         }
         const layers = owned.map(x=>x.layer);
         let requested = insertBackgrounds(original,projection,layers);
@@ -292,11 +292,12 @@ export async function exerciseLayer(entry, session, device, space, baseURL, fove
                         // a rotating destination and then skip writing its pixels.
                         if(useVideo && !newFrame && item.uploaded) continue;
                         const faces = item.kind === "Cube" ? 6 : 1;
-                        const scoped=!useVideo || verifyFilmPixels;
+                        const referenceTime = useVideo ? movieTime * filmFPS / 30 : 0;
+                        const scoped = !useVideo || (verifyFilmPixels && (!item.uploaded || (videoSamples.length < 2 && referenceTime >= 12.5 + videoSamples.length)));
                         if(scoped) device.pushErrorScope("validation");
                         try { if(useVideo) {
                             const before=timing ? performance.now() : 0;
-                            const left=gpu.getSubImage(item.layer,xr,"left"), now=movieTime;
+                            const left=gpu.getSubImage(item.layer,xr,"left");
                             const right=gpu.getSubImage(item.layer,xr,"right");
                             uploadPackedVideo(device.queue,item.image,left,right);
                             if(timing) {
@@ -305,7 +306,6 @@ export async function exerciseLayer(entry, session, device, space, baseURL, fove
                                 timing.maxUploadMs=Math.max(timing.maxUploadMs,previousUploadMs);
                             }
                             uploads++;
-                            const referenceTime=now*filmFPS/30;
                             if(verifyFilmPixels && videoSamples.length<2 && referenceTime>=12.5+videoSamples.length) {
                                 videoSamples.push(inspectVideo(device,left,referenceTime).catch(e=>{inspectError=e;}));
                             }
