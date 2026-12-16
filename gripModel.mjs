@@ -18,8 +18,11 @@ export async function attachGripModel(controller, load, frames, referenceSpace) 
         root.setEnabled(false);
         root.parent = grip;
     }
+    let lastVisible = false;
     observer = frames.add(frame => {
         const visible = !!frame.getPose(inputSource.gripSpace, referenceSpace());
+        if (visible === lastVisible) return;
+        lastVisible = visible;
         for (const root of roots) root.setEnabled(visible);
     });
 }

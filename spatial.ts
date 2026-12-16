@@ -19,11 +19,13 @@ export async function spatialSample(kind,scene,xr,assetRoot) {
     let session,source,select,anchor,handle,ended=false;
     const meshes=[];
     const oldClear=scene.clearColor;
+    const poseMatrix=new Matrix();
     const place=(root,pose)=>{
-        if(!pose) {root.setEnabled(false);return;}
+        if(!pose) {if(root.isEnabled(false)) root.setEnabled(false);return;}
         root.rotationQuaternion??=Quaternion.Identity();
-        Matrix.FromArray(pose.transform.matrix).decompose(undefined,root.rotationQuaternion,root.position);
-        root.setEnabled(true);
+        Matrix.FromArrayToRef(pose.transform.matrix,0,poseMatrix);
+        poseMatrix.decompose(undefined,root.rotationQuaternion,root.position);
+        if(!root.isEnabled(false)) root.setEnabled(true);
     };
     try {
         const load=async name=>{
@@ -43,7 +45,9 @@ export async function spatialSample(kind,scene,xr,assetRoot) {
         const proof=new Promise((res,rej)=>{settled=res;fail=rej;});
         const candidate=frame=>{
             if(source) return frame.getHitTestResults(source)[0];
-            if(kind.planes) return Array.from(frame.detectedPlanes || []).find(p=>p.polygon.length>=3);
+            if(kind.planes && frame.detectedPlanes) {
+                for(const p of frame.detectedPlanes) if(p.polygon.length>=3) return p;
+            }
             return null;
         };
         select=async event=>{
